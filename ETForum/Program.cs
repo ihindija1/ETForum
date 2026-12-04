@@ -7,6 +7,21 @@ using ETForum.Helper;
 using ETForum.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var portfolioDemo = builder.Configuration.GetValue<bool>("PortfolioDemo:Enabled");
+if (portfolioDemo)
+{
+    var demoConnection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+    if (string.IsNullOrWhiteSpace(demoConnection))
+    {
+        throw new InvalidOperationException("Configure a dedicated demo database via ConnectionStrings__DefaultConnection.");
+    }
+
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = demoConnection;
+    if (int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var port) && port is > 0 and <= 65535)
+    {
+        builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+    }
+}
 builder.Services.AddScoped<InboxPrijateljiFilter>();
 builder.Services.AddDbContext<ETForumDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -80,6 +95,13 @@ builder.Services.AddTransient<EmailSender>();
 
 var app = builder.Build();
 
+if (portfolioDemo)
+{
+    using var scope = app.Services.CreateScope();
+    var database = scope.ServiceProvider.GetRequiredService<ETForumDbContext>();
+    await database.Database.MigrateAsync();
+}
+
 //chat mi reko da ovo promjenim
 using (var scope = app.Services.CreateScope())
 {
@@ -98,7 +120,10 @@ using (var scope = app.Services.CreateScope())
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
-    await IdentitySeed.SeedRolesAndAdministrator(services);
+    if (!portfolioDemo)
+    {
+        await IdentitySeed.SeedRolesAndAdministrator(services);
+    }
 }
 
 

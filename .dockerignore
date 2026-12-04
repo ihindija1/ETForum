@@ -1,0 +1,6 @@
+.git
+**/bin
+**/obj
+**/appsettings*.json
+**/.env*
+ETForum/wwwroot/uploads
